@@ -26,11 +26,6 @@
   // minimumReleaseAge cooldown above. Both are already Renovate's defaults for vulnerabilityAlerts, set here so they
   // do not look overridden by the top-level settings. addLabels (unlike labels) keeps the release label from the
   // packageRules below, which release-drafter needs to sort the pull request into the release notes.
-  // Renovate's default rangeStrategy for vulnerabilityAlerts is "update-lockfile", which leaves the vulnerable version
-  // inside the range in pyproject.toml. "bump" raises the lower bound to the fixed version as well, so users installing
-  // the package cannot resolve the vulnerable version anymore. It overrides the rangeStrategy of the packageRules,
-  // because Renovate applies vulnerabilityAlerts after them. Dependencies that are only in uv.lock (indirect ones) have
-  // no range to bump: Renovate always updates just the lock file for them.
   // https://docs.renovatebot.com/configuration-options/#vulnerabilityalerts
   vulnerabilityAlerts: {
     dependencyDashboardApproval: false,
