@@ -97,8 +97,7 @@ jobs:
             os: ubuntu-latest
             distribution: tar_gz
             resolution: locked
-          # Runtime dependencies at their lower bounds. rangeStrategy "widen" in renovate.json5 never raises them, and
-          # uv.lock only holds the newest versions, so this is the only job that checks the lower bounds still work.
+          # this is the only job that checks the lower bounds still work.
           - python-version: "3.10"
             os: ubuntu-latest
             distribution: whl

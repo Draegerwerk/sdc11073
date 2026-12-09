@@ -43,13 +43,10 @@
   labels: ["chore"],
   packageRules: [
     {
-      // Runtime dependencies: in-range updates are a no-op under "widen" and only reach uv.lock via lockFileMaintenance.
-      // A release outside the range raises the upper bound and keeps the lower bound (e.g. `>=6.0.2,<7` becomes
-      // `>=6.0.2,<8`), so users are not forced to upgrade. Raising a lower bound is left to a maintainer.
       // https://docs.renovatebot.com/configuration-options/#rangestrategy
       matchManagers: ["pep621"],
       matchDepTypes: ["project.dependencies", "project.optional-dependencies"],
-      rangeStrategy: "widen",
+      rangeStrategy: "replace",
       labels: ["dependencies"],
     },
     {

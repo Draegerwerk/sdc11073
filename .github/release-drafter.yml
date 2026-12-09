@@ -53,8 +53,6 @@ categories:
   - type: "version-resolver"
     semver-increment: "patch" # fallback default when nothing else matches
 
-# Maintainers add one of the labels above to every pull request by hand (see "Release labels" in
-# CONTRIBUTING.md). Renovate labels its own pull requests (see renovate.json5).
 
 change-template: "- $TITLE (#$NUMBER) @$AUTHOR"
 change-title-escapes: '\<*_&'
