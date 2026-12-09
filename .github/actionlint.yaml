@@ -1,0 +1,6 @@
+# actionlint <= 1.7.12 does not know GitHub's self-repository `uses: $/...` syntax https://blog.github.com/changelog/2026-07-30-reference-same-repository-actions-with-self-repository-syntax/
+# and reports it as an invalid reusable workflow call. Remove this once actionlint supports it https://github.com/rhysd/actionlint/issues/711.
+paths:
+  .github/workflows/publish.yml:
+    ignore:
+      - 'reusable workflow call "\$/.+" at "uses" is not following the format'
