@@ -147,7 +147,7 @@ jobs:
 
   build:
     needs: validate
-    uses: ./.github/workflows/build.yml # zizmor: ignore[self-repository] -- keep the widely supported ./ form
+    uses: $/.github/workflows/build.yml
     permissions:
       contents: read         # the called workflow cannot request more than this job grants
     with:
