@@ -30,6 +30,7 @@
   vulnerabilityAlerts: {
     dependencyDashboardApproval: false,
     minimumReleaseAge: null,
+    rangeStrategy: "bump",
     addLabels: ["security"],
   },
   // Also use the advisories from osv.dev, in addition to GitHub's Dependabot alerts.
