@@ -23,14 +23,14 @@ class HostedServices:
     """
 
     dpws_hosted_services: dict[str, DPWSHostedService]
-    get_service: type[DPWSPortTypeBase]
-    set_service: type[DPWSPortTypeBase] = None
-    context_service: type[DPWSPortTypeBase] = None
-    description_event_service: type[DPWSPortTypeBase] = None
-    state_event_service: type[DPWSPortTypeBase] = None
-    waveform_service: type[DPWSPortTypeBase] = None
-    containment_tree_service: type[DPWSPortTypeBase] = None
-    localization_service: type[DPWSPortTypeBase] = None
+    get_service: DPWSPortTypeBase
+    set_service: DPWSPortTypeBase | None = None
+    context_service: DPWSPortTypeBase | None = None
+    description_event_service: DPWSPortTypeBase | None = None
+    state_event_service: DPWSPortTypeBase | None = None
+    waveform_service: DPWSPortTypeBase | None = None
+    containment_tree_service: DPWSPortTypeBase | None = None
+    localization_service: DPWSPortTypeBase | None = None
 
 
 def mk_dpws_hosts(
@@ -38,7 +38,7 @@ def mk_dpws_hosts(
     components: SdcProviderComponents,
     dpws_hosted_service_cls: type[DPWSHostedService],
     subscription_managers: Mapping[str, SubscriptionManagerProtocol],
-) -> tuple[dict, dict]:
+) -> tuple[dict[str, DPWSHostedService], dict[str, DPWSPortTypeBase]]:
     """Instantiate the DPWS hosted services defined by the components.
 
     :param sdc_device: the provider the services belong to
@@ -56,8 +56,7 @@ def mk_dpws_hosts(
             services.append(service)
             services_by_name[service.port_type_name.localname] = service
         subscription_manager = subscription_managers.get(host_name)
-        hosted = dpws_hosted_service_cls(sdc_device, subscription_manager, host_name, services)
-        dpws_services[host_name] = hosted
+        dpws_services[host_name] = dpws_hosted_service_cls(sdc_device, subscription_manager, host_name, services)
     return dpws_services, services_by_name
 
 
