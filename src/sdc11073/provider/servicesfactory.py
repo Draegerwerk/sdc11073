@@ -5,6 +5,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from sdc11073.provider import (
+    ContainmentTreeService,
+    ContextService,
+    DescriptionEventService,
+    GetService,
+    LocalizationService,
+    SetService,
+    StateEventService,
+    WaveformService,
+)
 from sdc11073.provider.dpwshostedservice import DPWSHostedService
 
 if TYPE_CHECKING:
@@ -23,14 +33,14 @@ class HostedServices:
     """
 
     dpws_hosted_services: dict[str, DPWSHostedService]
-    get_service: DPWSPortTypeBase
-    set_service: DPWSPortTypeBase | None = None
-    context_service: DPWSPortTypeBase | None = None
-    description_event_service: DPWSPortTypeBase | None = None
-    state_event_service: DPWSPortTypeBase | None = None
-    waveform_service: DPWSPortTypeBase | None = None
-    containment_tree_service: DPWSPortTypeBase | None = None
-    localization_service: DPWSPortTypeBase | None = None
+    get_service: GetService
+    set_service: SetService | None = None
+    context_service: ContextService | None = None
+    description_event_service: DescriptionEventService | None = None
+    state_event_service: StateEventService | None = None
+    waveform_service: WaveformService | None = None
+    containment_tree_service: ContainmentTreeService | None = None
+    localization_service: LocalizationService | None = None
 
 
 def mk_dpws_hosts(
@@ -75,8 +85,8 @@ def mk_all_services(
     # register all services with their endpoint references acc. to structure in components
     dpws_hosts, services_by_name = mk_dpws_hosts(sdc_device, components, DPWSHostedService, subscription_managers)
     return HostedServices(
-        dpws_hosts,
-        services_by_name['GetService'],
+        dpws_hosted_services=dpws_hosts,
+        get_service=services_by_name['GetService'],
         set_service=services_by_name.get('SetService'),
         context_service=services_by_name.get('ContextService'),
         description_event_service=services_by_name.get('DescriptionEventService'),
