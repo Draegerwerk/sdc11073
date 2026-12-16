@@ -166,7 +166,7 @@ class NetworkingThread:
         while not self._quit_recv_event.is_set():
             try:
                 self._recv_messages()
-            except:  # noqa: E722, PERF203 use bare except here, this is a catch-all that keeps thread running.
+            except:  # noqa: E722 use bare except here, this is a catch-all that keeps thread running.
                 self._logger.exception('exception during receiving')
 
     def _recv_messages(self):
@@ -191,7 +191,7 @@ class NetworkingThread:
         while not self._quit_recv_event.is_set():
             try:
                 incoming = self._read_queue.get(timeout=0.1)
-            except queue.Empty:  # noqa: PERF203
+            except queue.Empty:
                 pass
             else:
                 addr, data = incoming

@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import random
 import time
-from enum import Enum
+from enum import StrEnum
 from typing import TYPE_CHECKING
 from urllib.parse import unquote, urlsplit
 
@@ -44,7 +44,7 @@ NS_D = nsh.WSD.namespace
 allow_missing_app_sequence = False
 
 
-class MatchBy(str, Enum):
+class MatchBy(StrEnum):
     """Different Match Options."""
 
     ldap = NS_D + '/ldap'  # "http://docs.oasis-open.org/ws-dd/ns/discovery/2009/01/ldap"

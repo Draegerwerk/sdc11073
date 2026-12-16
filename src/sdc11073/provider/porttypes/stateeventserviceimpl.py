@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import collections
-from typing import TYPE_CHECKING, TypeAlias
+from typing import TYPE_CHECKING
 
 from sdc11073.namespaces import PrefixesEnum
 from sdc11073.provider.porttypes.porttypebase import (
@@ -35,14 +35,14 @@ if TYPE_CHECKING:
         SystemErrorReportPart,
     )
 
-    EPISODIC_REPORT_TYPES: TypeAlias = (
+    type EPISODIC_REPORT_TYPES = (
         EpisodicAlertReport
         | EpisodicContextReport
         | EpisodicMetricReport
         | EpisodicOperationalStateReport
         | EpisodicComponentReport
     )
-    PERIODIC_REPORT_TYPES: TypeAlias = (
+    type PERIODIC_REPORT_TYPES = (
         PeriodicAlertReport
         | PeriodicComponentReport
         | PeriodicMetricReport

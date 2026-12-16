@@ -8,7 +8,7 @@ import threading
 import time
 from collections import deque
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Concatenate, ParamSpec, TypeVar
+from typing import TYPE_CHECKING, Any, Concatenate
 
 from sdc11073 import loghelper
 from sdc11073 import observableproperties as properties
@@ -157,11 +157,7 @@ _MDIB_VERSION_NO_SYNC = '{}: MDIB not yet synchronized. This MdibVersion will no
 _MDIB_VERSION_UNEXPECTED = '{}: unexpected MdibVersion, expected {}, received {}'
 
 
-P = ParamSpec('P')
-T = TypeVar('T')
-
-
-def _inconsistent_on_error(
+def _inconsistent_on_error[**P, T](
     func: Callable[Concatenate[ConsumerMdib, P], T],
 ) -> Callable[Concatenate[ConsumerMdib, P], T]:
     """Decorate a ConsumerMdib method that processes a received report.
