@@ -468,7 +468,7 @@ class ConsumerSubscriptionManager(
                     subscription.renew()
                 for subscription in subscriptions:
                     self._logger.debug('{}', subscription)  # noqa: PLE1205
-            except Exception:  # noqa: PERF203
+            except Exception:
                 # catch all in order to keep thread running.
                 self._logger.exception('##### check loop')
 
@@ -485,7 +485,7 @@ class ConsumerSubscriptionManager(
                         subscription.renew()
                 for subscription in subscriptions:
                     self._logger.debug('{}', subscription)  # noqa: PLE1205
-            except Exception:  # noqa: PERF203
+            except Exception:
                 # catch all in order to keep thread running.
                 self._logger.exception('##### check loop')
 
@@ -554,7 +554,7 @@ class ConsumerSubscriptionManager(
             for subscription in current_subscriptions:
                 try:
                     subscription.unsubscribe()
-                except Exception:  # noqa: PERF203
+                except Exception:
                     self._logger.exception('unsubscribe error')
                     ret = False
         return ret

@@ -155,7 +155,7 @@ class _OperationsWorker(threading.Thread):
                             error_message=repr(ex),
                             invocation_source=op_task.invocation_source,
                         )
-            except Exception:  # noqa: PERF203
+            except Exception:
                 self._logger.exception('%s: unexpected error while handling operation', self.__class__.__name__)
 
     def stop(self):

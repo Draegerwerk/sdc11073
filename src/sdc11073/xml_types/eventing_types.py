@@ -97,7 +97,7 @@ class LanguageSpecificStringType(ElementWithText):
     _props = ('lang',)
 
 
-class SubscriptionEndStatus(str, enum.Enum):
+class SubscriptionEndStatus(enum.StrEnum):
     """WS-Eventing subscription end status codes as full URIs (see WS-Eventing section 3.5).
 
     These are the values enumerated by the eventing standard's SubscriptionEndCodeType.

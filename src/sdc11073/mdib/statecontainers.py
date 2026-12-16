@@ -7,6 +7,7 @@ import sys
 import time
 import urllib.parse
 import uuid
+from enum import StrEnum
 from typing import TYPE_CHECKING, Protocol
 
 from sdc11073.xml_types import ext_qnames as ext
@@ -488,7 +489,7 @@ class SystemContextStateContainer(AbstractDeviceComponentStateContainer):
 class BatteryStateContainer(AbstractDeviceComponentStateContainer):
     """Represents BatteryState in BICEPS."""
 
-    class ChargeStatusEnum(pm_types.StringEnum):
+    class ChargeStatusEnum(StrEnum):
         """ChargeStatusEnum contains the allowed values for ChargeStatus."""
 
         FULL = 'Ful'

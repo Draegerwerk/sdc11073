@@ -2,14 +2,14 @@
 
 import typing
 from collections.abc import Collection
-from enum import Enum
+from enum import StrEnum
 
 from sdc11073.namespaces import default_ns_helper as ns_hlp
 
 _ActionsNamespace = ns_hlp.SDC.namespace
 
 
-class Actions(str, Enum):
+class Actions(StrEnum):
     """Central definition of all action strings used in BICEPS."""
 
     OperationInvokedReport = _ActionsNamespace + '/SetService/OperationInvokedReport'

@@ -982,7 +982,7 @@ class TestClientSomeDevice(unittest.TestCase):
                 13,
                 12,
                 11,
-                tz_info=dt.timezone.utc,
+                tz_info=dt.UTC,
             )
         coll.result(timeout=NOTIFICATION_TIMEOUT)
         patient_context_state_container = client_mdib.context_states.NODETYPE.get_one(

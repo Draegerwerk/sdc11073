@@ -146,7 +146,7 @@ class IndexDefinition1n(IndexDefinition):
         for k in keys:
             try:
                 self[k].append(obj)
-            except KeyError:  # noqa: PERF203
+            except KeyError:
                 self[k] = [obj]
         return keys
 
@@ -176,7 +176,7 @@ class ObjectSelector:
                     val = getattr(obj, name)
                     if callable(val):
                         val = val()
-                except AttributeError:  # noqa: PERF203
+                except AttributeError:
                     pass
                 else:
                     if val == value:
@@ -274,7 +274,7 @@ class MultiKeyLookup:
             try:
                 tmp_keys = [_ObjRef(index_definition, k) for k in index_definition.mk_keys(obj)]
                 all_keys.extend(tmp_keys)
-            except (TypeError, AttributeError):  # noqa: PERF203
+            except (TypeError, AttributeError):
                 pass
         self._object_ids[id(obj)].extend(all_keys)
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 
 from sdc11073.namespaces import default_ns_helper
 from sdc11073.xml_types import xml_structure as cp
@@ -10,13 +10,13 @@ from sdc11073.xml_types.addressing_types import EndpointReferenceType
 from sdc11073.xml_types.basetypes import ElementWithText, XMLTypeBase
 
 
-class DeviceRelationshipTypeURI(str, Enum):
+class DeviceRelationshipTypeURI(StrEnum):
     """URIs identifying DPWS device relationship types."""
 
     HOST = 'http://docs.oasis-open.org/ws-dd/ns/dpws/2009/01/host'
 
 
-class DeviceMetadataDialectURI(str, Enum):
+class DeviceMetadataDialectURI(StrEnum):
     """URIs identifying DPWS device metadata dialects."""
 
     THIS_MODEL = 'http://docs.oasis-open.org/ws-dd/ns/dpws/2009/01/ThisModel'
@@ -24,7 +24,7 @@ class DeviceMetadataDialectURI(str, Enum):
     RELATIONSHIP = 'http://docs.oasis-open.org/ws-dd/ns/dpws/2009/01/Relationship'
 
 
-class DeviceEventingFilterDialectURI(str, Enum):
+class DeviceEventingFilterDialectURI(StrEnum):
     """URIs identifying DPWS eventing filter dialects."""
 
     ACTION = 'http://docs.oasis-open.org/ws-dd/ns/dpws/2009/01/Action'

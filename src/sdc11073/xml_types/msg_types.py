@@ -53,18 +53,13 @@ from sdc11073.xml_types.pm_types import (
 )
 
 
-class StringEnum(str, enum.Enum):
-    def __str__(self):
-        return str(self.value)
-
-
-class DescriptionModificationType(StringEnum):
+class DescriptionModificationType(enum.StrEnum):
     CREATE = 'Crt'
     UPDATE = 'Upt'
     DELETE = 'Del'
 
 
-class InvocationState(StringEnum):
+class InvocationState(enum.StrEnum):
     WAIT = 'Wait'  # Wait = Waiting. The operation has been queued and waits for execution.
     START = 'Start'  # Start = Started. The execution of the operation has been started
     CANCELLED = 'Cnclld'  # Cnclld = Cancelled. The execution has been cancelled by the SERVICE PROVIDER.
@@ -78,7 +73,7 @@ class InvocationState(StringEnum):
     FAILED = 'Fail'  # The execution has been failed.
 
 
-class InvocationError(StringEnum):
+class InvocationError(enum.StrEnum):
     UNSPECIFIED = 'Unspec'  # An unspecified error has occurred. No more information about the error is available.
     UNKNOWN_OPERATION = 'Unkn'  # Unknown Operation. The HANDLE to the operation object is not known.
     INVALID_VALUE = (
