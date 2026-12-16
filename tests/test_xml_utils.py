@@ -275,8 +275,11 @@ class TestXmlParsing(unittest.TestCase):
                 self._compare_nodes(report, new_report)
 
     def test_lxml_element_type(self):
+        self.assertEqual(etree._Element, xml_utils.LxmlElement)
         parsed_xml = etree.fromstring(self.xml_to_be_parsed[0])
+        self.assertEqual(type(parsed_xml), xml_utils.LxmlElement)
         self.assertTrue(isinstance(parsed_xml, etree._Element))
+        self.assertTrue(isinstance(parsed_xml, xml_utils.LxmlElement))
 
     def test_custom_qname(self):
         qname = utils.random_qname()
