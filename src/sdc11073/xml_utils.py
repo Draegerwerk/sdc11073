@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import copy
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeAlias
 
 from lxml import etree
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-type LxmlElement = etree._Element  # noqa: SLF001
+# keep as TypeAlias because it is used at runtime (e.g. isinstance checks), which a `type` alias does not support
+LxmlElement: TypeAlias = etree._Element  # noqa: SLF001, UP040
 
 
 def copy_element(node: LxmlElement, method: Callable[[LxmlElement], LxmlElement] = copy.deepcopy) -> LxmlElement:
