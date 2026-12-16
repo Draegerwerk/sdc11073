@@ -79,7 +79,7 @@ def mk_dpws_hosts(
             service = service_cls(sdc_device)
             services.append(service)
             if service.port_type_name is None:
-                msg = f"Service {service.__class__.__name__} has no port_type_name specified."
+                msg = f'Service {service.__class__.__name__} has no port_type_name specified.'
                 raise ValueError(msg)
             services_by_name[service.port_type_name.localname] = service
         subscription_manager = subscription_managers.get(host_name)
