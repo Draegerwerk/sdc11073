@@ -178,7 +178,7 @@ class TestContainerProperties(unittest.TestCase):
         self.assertEqual(date_string, '2004-03-06T14:15:16.7')
 
         date_string = DoB._mk_datestring(
-            isoduration.XsdDateInformation(2004, 3, 6, 14, 15, 16.700000, tz_info=dt.timezone.utc),
+            isoduration.XsdDateInformation(2004, 3, 6, 14, 15, 16.700000, tz_info=dt.UTC),
         )
         self.assertEqual(date_string, '2004-03-06T14:15:16.7Z')
 
@@ -278,7 +278,7 @@ class TestContainerProperties(unittest.TestCase):
         for value in (42, 42.42, True, b'hello'):
             try:
                 dummy.str_prop1 = value
-            except ValueError:  # noqa: PERF203
+            except ValueError:
                 pass
             else:
                 raise Exception(f'dummy.prop1 = {value} did not raise ValueError!')  # noqa: EM102, TRY002
@@ -288,7 +288,7 @@ class TestContainerProperties(unittest.TestCase):
         for value in (1, 2, 42, 42.42, True, b'hello'):
             try:
                 dummy.enum_prop = value
-            except ValueError:  # noqa: PERF203
+            except ValueError:
                 pass
             else:
                 raise Exception(f'dummy.prop1 = {value} did not raise ValueError!')  # noqa: EM102, TRY002
@@ -311,7 +311,7 @@ class TestContainerProperties(unittest.TestCase):
         for value in (1, 2, ['42', 43], 42.42, True, b'hello'):
             try:
                 dummy.str_list_attr = value
-            except ValueError:  # noqa: PERF203
+            except ValueError:
                 pass
             else:
                 raise Exception(f'dummy.str_list_attr = {value} did not raise ValueError!')  # noqa: EM102, TRY002
@@ -330,7 +330,7 @@ class TestContainerProperties(unittest.TestCase):
         for value in (1, 2, ['42', 43], 42.42, True, b'hello'):
             try:
                 dummy.dec_list_attr = value
-            except ValueError:  # noqa: PERF203
+            except ValueError:
                 pass
             else:
                 raise Exception(f'dummy.str_list_attr = {value} did not raise ValueError!')  # noqa: EM102, TRY002
@@ -368,7 +368,7 @@ class TestContainerProperties(unittest.TestCase):
         for value in (42, b'hello'):
             try:
                 dummy.node_text_mand = value
-            except ValueError:  # noqa: PERF203
+            except ValueError:
                 pass
             else:
                 raise Exception(f'dummy.node_text_mand = {value} did not raise ValueError!')  # noqa: EM102, TRY002
@@ -406,7 +406,7 @@ class TestContainerProperties(unittest.TestCase):
         for value in (42, b'hello'):
             try:
                 dummy.node_text_mand = value
-            except ValueError:  # noqa: PERF203
+            except ValueError:
                 pass
             else:
                 raise Exception(f'dummy.node_text_mand = {value} did not raise ValueError!')  # noqa: EM102, TRY002

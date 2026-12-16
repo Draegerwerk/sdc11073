@@ -4,7 +4,6 @@ import functools
 import logging
 import threading
 import time
-import typing
 from collections.abc import Iterator
 
 from sdc11073.mdib import ConsumerMdib, descriptorcontainers
@@ -117,10 +116,7 @@ def test_5a(mdib: ConsumerMdib) -> bool:
     return any(test_results) and all(test_results)
 
 
-T = typing.TypeVar('T')
-
-
-def _iter_dmr_by_type(
+def _iter_dmr_by_type[T](
     dmr: msg_types.DescriptionModificationReport,
     clazz: type[T],
     modification_type: msg_types.DescriptionModificationType,

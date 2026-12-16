@@ -1,14 +1,11 @@
 """Small helper functions shared across the sdc11073 library."""
 
 from collections.abc import Callable, Iterable, Sequence
-from typing import Any, TypeVar
-
-R = TypeVar('R')
 
 
-def apply_map(function: Callable[..., R], *iterable: Iterable[Any]) -> Sequence[R]:
-    """Call function for all elements of iterable(s).
+def apply_map[T, R](function: Callable[[T], R], iterable: Iterable[T]) -> Sequence[R]:
+    """Call function for all elements of iterable.
 
     apply_map uses builtin map internally.
     """
-    return list(map(function, *iterable))
+    return list(map(function, iterable))

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import enum
 import inspect
 import traceback
 import typing
@@ -17,13 +16,6 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from sdc11073 import xml_utils
-
-
-class StringEnum(str, enum.Enum):
-    """Enum whose members are strings and stringify to their value."""
-
-    def __str__(self) -> str:
-        return str(self.value)
 
 
 class XMLTypeBase:
@@ -73,7 +65,7 @@ class XMLTypeBase:
         for prop_name, prop in self.sorted_container_properties():
             try:
                 prop.update_xml_value(self, node)
-            except Exception as ex:  # noqa: PERF203
+            except Exception as ex:
                 # re-raise with some information about the data
                 msg = f'In {self.__class__.__name__}.{prop_name}, {prop!s} could not update: {traceback.format_exc()}'
                 raise ValueError(msg) from ex

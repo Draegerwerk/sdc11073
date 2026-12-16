@@ -7,8 +7,8 @@ import datetime as dt
 import decimal
 import io
 import re
-import sys
 import typing
+from enum import StrEnum
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -92,16 +92,6 @@ def duration_string(seconds: DurationType) -> str:
 
 
 ##### Date Time ######
-if sys.version_info >= (3, 11):
-    from enum import StrEnum
-else:
-    from enum import Enum
-
-    class StrEnum(str, Enum):  # noqa: D101
-        def __str__(self):
-            return self.value
-
-
 class _RegexKeys(StrEnum):
     """Regex group names for date time parsing."""
 
@@ -238,7 +228,7 @@ class XsdDateInformation:
 def _parse_tz(groups: Mapping[str, str]) -> dt.timezone | None:
     tz_info = groups.get(_RegexKeys.TZ_INFO)
     if tz_info is not None:
-        return dt.UTC if sys.version_info >= (3, 11) else dt.timezone.utc  # support 3.10
+        return dt.UTC
     tz_sign = groups.get(_RegexKeys.TZ_SIGN)
     if tz_sign is None:
         return None

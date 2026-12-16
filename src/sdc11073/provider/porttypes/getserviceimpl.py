@@ -82,7 +82,7 @@ class GetService(DPWSPortTypeBase):
                             # If a HANDLE reference does match a multi state HANDLE, the corresponding
                             # multi state SHALL be included in the result list
                             state_containers.append(self._mdib.context_states.handle.get_one(handle))
-                        except (KeyError, ValueError):  # noqa: PERF203  # per-handle fallback to descriptor handle is required
+                        except (KeyError, ValueError):  # per-handle fallback to descriptor handle is required
                             # If a HANDLE reference does match a descriptor HANDLE, all states that belong
                             # to the corresponding descriptor SHALL be included in the result list
                             state_containers.extend(self._mdib.states.descriptor_handle.get(handle, []))

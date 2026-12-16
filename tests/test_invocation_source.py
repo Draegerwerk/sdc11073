@@ -37,7 +37,7 @@ def _rdn(*attributes: tuple[x509.ObjectIdentifier, str]) -> x509.RelativeDisting
 def _mk_certificate(*subject: x509.RelativeDistinguishedName) -> bytes:
     """Build a self-signed DER encoded x.509 certificate with the given subject."""
     name = x509.Name(subject)
-    now = dt.datetime.now(dt.timezone.utc)
+    now = dt.datetime.now(dt.UTC)
     certificate = (
         x509.CertificateBuilder()
         .subject_name(name)
