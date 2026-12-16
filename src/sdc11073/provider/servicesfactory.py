@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from sdc11073.provider.providerimpl import SdcProvider, SdcProviderComponents
     from sdc11073.provider.subscriptionmgr_base import SubscriptionManagerProtocol
 
-    ServicesByName = dict[
+    __SERVICES_BY_NAME__ = dict[
         str,
         DPWSPortTypeBase
         | GetService
@@ -46,7 +46,7 @@ class HostedServices:
     The references to the services are for convenience.
     """
 
-    dpws_hosted_services: dict[str, DPWSHostedService]
+    dpws_hosted_services: Mapping[str, DPWSHostedService]
     get_service: GetService
     set_service: SetService | None = None
     context_service: ContextService | None = None
@@ -62,7 +62,7 @@ def mk_dpws_hosts(
     components: SdcProviderComponents,
     dpws_hosted_service_cls: type[DPWSHostedService],
     subscription_managers: Mapping[str, SubscriptionManagerProtocol],
-) -> tuple[dict[str, DPWSHostedService], ServicesByName]:
+) -> tuple[dict[str, DPWSHostedService], __SERVICES_BY_NAME__]:
     """Instantiate the DPWS hosted services defined by the components.
 
     :param sdc_device: the provider the services belong to
@@ -72,12 +72,15 @@ def mk_dpws_hosts(
     :return: a tuple of (hosted services by host name, port type services by name)
     """
     dpws_services: dict[str, DPWSHostedService] = {}
-    services_by_name: ServicesByName = {}
+    services_by_name: __SERVICES_BY_NAME__ = {}
     for host_name, service_cls_list in components.hosted_services.items():
         services = []
         for service_cls in service_cls_list:
             service = service_cls(sdc_device)
             services.append(service)
+            if service.port_type_name is None:
+                msg = f"Service {service.__class__.__name__} has no port_type_name specified."
+                raise ValueError(msg)
             services_by_name[service.port_type_name.localname] = service
         subscription_manager = subscription_managers.get(host_name)
         dpws_services[host_name] = dpws_hosted_service_cls(sdc_device, subscription_manager, host_name, services)
