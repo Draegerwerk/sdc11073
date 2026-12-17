@@ -6,11 +6,6 @@ from abc import ABC, abstractmethod
 from collections import OrderedDict
 from typing import ClassVar
 
-try:
-    import lz4.frame
-except ImportError:
-    lz4 = None
-
 
 class CompressionError(Exception):
     """A compression algorithm is not supported or the payload cannot be handled."""
@@ -158,31 +153,3 @@ class GzipCompressionHandler(AbstractDataCompressor):
 
 
 CompressionHandler.register_handler(GzipCompressionHandler)
-
-
-class Lz4CompressionHandler(AbstractDataCompressor):
-    """Compression handler that implements the lz4 algorithm."""
-
-    algorithms: ClassVar[tuple[str, ...]] = ('x-lz4', 'lz4')
-
-    @staticmethod
-    def compress_payload(payload: bytes) -> bytes:
-        """Compress the payload with lz4.
-
-        :param payload: bytes to compress
-        :return: compressed content
-        """
-        return lz4.frame.compress(payload)
-
-    @staticmethod
-    def decompress_payload(payload: bytes) -> bytes:
-        """Decompress the lz4 compressed payload.
-
-        :param payload: bytes to decompress
-        :return: decompressed content
-        """
-        return lz4.frame.decompress(payload)
-
-
-if lz4 is not None:
-    CompressionHandler.register_handler(Lz4CompressionHandler)

@@ -28,7 +28,6 @@ XML_REQ = (
 )
 
 GZIP = compression.GzipCompressionHandler.algorithms[0]
-LZ4 = compression.Lz4CompressionHandler.algorithms[0]
 
 
 class TestCompression(unittest.TestCase):
@@ -115,7 +114,7 @@ class TestCompression(unittest.TestCase):
             'user_agent': 'pysoap',
             'Connection': 'keep-alive',
             'Content-Encoding': GZIP,
-            'Accept-Encoding': 'gzip, x-lz4',
+            'Accept-Encoding': 'gzip',
             'Content-Length': str(len(compressed_xml)),
         }
         headers = {str(k): str(v) for k, v in headers.items()}
@@ -132,48 +131,20 @@ class TestCompression(unittest.TestCase):
         except:
             self.fail(f'Wrong xml syntax. Msg {content}')
 
-    @unittest.skipIf(LZ4 not in compression.CompressionHandler.available_encodings, 'no lz4 module available')
-    def test_lz4_compression(self):
-        # Create a compressed getMetadata request
-        self._start_with_compression(LZ4)
-
-        compressed_xml = compression.CompressionHandler.compress_payload(LZ4, self.xml)
-        headers = {
-            'Content-type': 'application/soap+xml',
-            'user_agent': 'pysoap',
-            'Connection': 'keep-alive',
-            'Content-Encoding': LZ4,
-            'Accept-Encoding': 'gzip, x-lz4',
-            'Content-Length': str(len(compressed_xml)),
-        }
-        headers = {str(k): str(v) for k, v in headers.items()}
-        self.client_http_con.request('POST', self.get_service._url.path, body=compressed_xml, headers=headers)
-        # Verify response is compressed
-        response = self.client_http_con.getresponse()
-        response_headers = {k.lower(): v for k, v in response.getheaders()}
-        content = response.read()
-        content = compression.CompressionHandler.decompress_payload(LZ4, content)
-
-        self.assertIn('content-encoding', response_headers)
-        try:
-            etree.fromstring(content)
-        except:
-            self.fail(f'Wrong xml syntax. Msg {content}')
-
 
 class TestCompressionParseHeader(unittest.TestCase):
     def test_parse_header(self):
-        result = compression.CompressionHandler.parse_header('gzip,lz4')
-        self.assertEqual(result, ['gzip', 'lz4'])
-        result = compression.CompressionHandler.parse_header('lz4, gzip')
-        self.assertEqual(result, ['lz4', 'gzip'])
-        result = compression.CompressionHandler.parse_header('lz4;q=1, gzip; q = 0.5')
-        self.assertEqual(result, ['lz4', 'gzip'])
-        result = compression.CompressionHandler.parse_header('lz4;q= 1, gzip; q=0.5')
-        self.assertEqual(result, ['lz4', 'gzip'])
-        result = compression.CompressionHandler.parse_header('lz4;q= 1, gzip')
-        self.assertEqual(result, ['lz4', 'gzip'])
-        result = compression.CompressionHandler.parse_header('gzip; q=0.9,lz4')
-        self.assertEqual(result, ['lz4', 'gzip'])
-        result = compression.CompressionHandler.parse_header('gzip,lz4; q=0.9')
-        self.assertEqual(result, ['gzip', 'lz4'])
+        result = compression.CompressionHandler.parse_header('gzip,br')
+        self.assertEqual(result, ['gzip', 'br'])
+        result = compression.CompressionHandler.parse_header('br, gzip')
+        self.assertEqual(result, ['br', 'gzip'])
+        result = compression.CompressionHandler.parse_header('br;q=1, gzip; q = 0.5')
+        self.assertEqual(result, ['br', 'gzip'])
+        result = compression.CompressionHandler.parse_header('br;q= 1, gzip; q=0.5')
+        self.assertEqual(result, ['br', 'gzip'])
+        result = compression.CompressionHandler.parse_header('br;q= 1, gzip')
+        self.assertEqual(result, ['br', 'gzip'])
+        result = compression.CompressionHandler.parse_header('gzip; q=0.9,br')
+        self.assertEqual(result, ['br', 'gzip'])
+        result = compression.CompressionHandler.parse_header('gzip,br; q=0.9')
+        self.assertEqual(result, ['gzip', 'br'])
