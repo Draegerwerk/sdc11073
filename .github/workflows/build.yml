@@ -144,10 +144,10 @@ jobs:
 
           case "$RESOLUTION" in
             locked) uv pip install "${PACKAGE[@]}" ;;
-            # -r pyproject.toml makes the runtime dependencies (and the lz4 extra) direct requirements, so
+            # -r pyproject.toml makes the runtime dependencies direct requirements, so
             # lowest-direct lowers them but not their own dependencies. --upgrade stops uv from keeping the newer
             # versions that uv sync just installed from uv.lock. The test tools stay at their locked versions.
-            lowest-direct) uv pip install --upgrade --resolution lowest-direct -r pyproject.toml --extra lz4 "${PACKAGE[@]}" ;;
+            lowest-direct) uv pip install --upgrade --resolution lowest-direct -r pyproject.toml --extra cryptography "${PACKAGE[@]}" ;;
           esac
 
       # Guards against silently testing the editable source checkout instead of the built distribution.
