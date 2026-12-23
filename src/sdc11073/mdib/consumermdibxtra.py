@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from enum import IntEnum
 from statistics import mean, stdev
 from threading import Lock
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from sdc11073 import observableproperties as properties
 from sdc11073.exceptions import ApiUsageError
@@ -16,6 +16,7 @@ from sdc11073.exceptions import ApiUsageError
 if TYPE_CHECKING:
     from sdc11073.loghelper import LoggerAdapter
     from sdc11073.pysoap.msgreader import ReceivedMessage
+    from sdc11073.xml_types.basetypes import MessageType
 
     from .consumermdib import ConsumerMdib
     from .statecontainers import AbstractMetricStateContainer, AbstractStateProtocol
@@ -255,10 +256,37 @@ class ConsumerMdibMethods:
         properties.bind(self._sdc_client, description_modification_report=self._on_description_modification_report)
         properties.bind(self._sdc_client, episodic_operational_state_report=self._on_operational_state_report)
 
+    def _read_report(self, report_cls: type[MessageType], received_message_data: ReceivedMessage) -> Any | None:
+        """Read a received report.
+
+        If the report cannot be read, its content is lost and the mdib is no longer a correct mirror of the
+        provider mdib: the error is logged and 'status' of the mdib is set to invalid.
+        :return: the report, or None if it could not be read.
+        """
+        try:
+            msg_node = received_message_data.p_msg.msg_node
+            if msg_node is None:
+                msg = 'message has no body'
+                raise ValueError(msg)  # noqa: TRY301 - handled like any other unreadable report
+            return report_cls.from_node(msg_node)
+        except Exception as ex:
+            from .consumermdib import ConsumerMdibState  # noqa: PLC0415 - avoid circular import
+
+            if isinstance(ex, ValueError):
+                # no traceback: the message of a conversion error already names the value and the attribute
+                self._logger.error('could not read {}, mdib is no longer valid: {}', report_cls.__name__, ex)  # noqa: PLE1205, TRY400
+            else:
+                self._logger.exception('could not read {}, mdib is no longer valid', report_cls.__name__)  # noqa: PLE1205
+            with self._mdib.mdib_lock:  # reload_all holds this lock while it sets the status
+                self._mdib.status = ConsumerMdibState.invalid
+            return None
+
     def _on_episodic_metric_report(self, received_message_data: ReceivedMessage):
         model = self._mdib.data_model
         cls = model.msg_types.EpisodicMetricReport
-        report = cls.from_node(received_message_data.p_msg.msg_node)
+        report = self._read_report(cls, received_message_data)
+        if report is None:
+            return
         self._mdib.process_incoming_metric_states_report(received_message_data.mdib_version_group, report)
 
         if not self._mdib.is_initialized:
@@ -298,12 +326,16 @@ class ConsumerMdibMethods:
 
     def _on_episodic_alert_report(self, received_message_data: ReceivedMessage):
         cls = self._mdib.data_model.msg_types.EpisodicAlertReport
-        report = cls.from_node(received_message_data.p_msg.msg_node)
+        report = self._read_report(cls, received_message_data)
+        if report is None:
+            return
         self._mdib.process_incoming_alert_states_report(received_message_data.mdib_version_group, report)
 
     def _on_operational_state_report(self, received_message_data: ReceivedMessage):
         cls = self._mdib.data_model.msg_types.EpisodicOperationalStateReport
-        report = cls.from_node(received_message_data.p_msg.msg_node)
+        report = self._read_report(cls, received_message_data)
+        if report is None:
+            return
         self._mdib.process_incoming_operational_states_report(received_message_data.mdib_version_group, report)
 
     def _on_waveform_report_profiled(self, received_message_data: ReceivedMessage):
@@ -322,10 +354,12 @@ class ConsumerMdibMethods:
             if len(refs) > reference_count_print_limit:
                 print(f'object {name} has {len(refs)} idx references, {refs}')
 
-    def _on_waveform_report(self, received_message_data: ReceivedMessage):  # noqa: C901
+    def _on_waveform_report(self, received_message_data: ReceivedMessage):  # noqa: C901, PLR0912
         """Handle waveform report."""
         cls = self._mdib.data_model.msg_types.WaveformStream
-        report = cls.from_node(received_message_data.p_msg.msg_node)
+        report = self._read_report(cls, received_message_data)
+        if report is None:
+            return
         if self._calculate_wf_age_stats:
             self._process_wf_age_statistics(report.State)
         accepted_states = self._mdib.process_incoming_waveform_states(
@@ -390,7 +424,9 @@ class ConsumerMdibMethods:
     def _on_episodic_context_report(self, received_message_data: ReceivedMessage):
         """Handle episodic context report."""
         cls = self._mdib.data_model.msg_types.EpisodicContextReport
-        report = cls.from_node(received_message_data.p_msg.msg_node)
+        report = self._read_report(cls, received_message_data)
+        if report is None:
+            return
         self._mdib.process_incoming_context_states_report(received_message_data.mdib_version_group, report)
 
     def _on_episodic_component_report(self, received_message_data: ReceivedMessage):
@@ -401,7 +437,9 @@ class ConsumerMdibMethods:
         Components are MDSs, VMDs, Channels. Not metrics and alarms.
         """
         cls = self._mdib.data_model.msg_types.EpisodicComponentReport
-        report = cls.from_node(received_message_data.p_msg.msg_node)
+        report = self._read_report(cls, received_message_data)
+        if report is None:
+            return
         self._mdib.process_incoming_component_states_report(received_message_data.mdib_version_group, report)
 
     def _on_description_modification_report(self, received_message_data: ReceivedMessage):
@@ -412,7 +450,9 @@ class ConsumerMdibMethods:
         Components are MDSs, VMDs, Channels. Not metrics and alarms.
         """
         cls = self._mdib.data_model.msg_types.DescriptionModificationReport
-        report = cls.from_node(received_message_data.p_msg.msg_node)
+        report = self._read_report(cls, received_message_data)
+        if report is None:
+            return
         self._mdib.process_incoming_description_modifications(received_message_data.mdib_version_group, report)
 
     def _process_wf_age_statistics(self, state_containers: list[AbstractMetricStateContainer]):
