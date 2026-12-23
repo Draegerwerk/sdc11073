@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+import decimal
 import re
-from decimal import Decimal
 from typing import TYPE_CHECKING, Any, ClassVar, Final, Protocol
 
 from sdc11073.xml_types import isoduration
@@ -248,7 +248,7 @@ class TimestampConverter(NullConverter):
         return int(xml_value) / 1000
 
     @staticmethod
-    def to_xml(py_value: float | Decimal) -> str:
+    def to_xml(py_value: float | decimal.Decimal) -> str:
         """Convert a timestamp in seconds to an XML string in milliseconds.
 
         :param py_value: the timestamp in seconds.
@@ -263,7 +263,7 @@ class TimestampConverter(NullConverter):
         :param py_value: the Python value to check.
         """
         if STRICT_VALUE_CHECK and py_value is not None:
-            if not isinstance(py_value, (float, int, Decimal)):
+            if not isinstance(py_value, (float, int, decimal.Decimal)):
                 msg = f'Timestamp can only be float, integer or Decimal, got {type(py_value)}'
                 raise ValueError(msg)
             if py_value < 0:
@@ -272,69 +272,62 @@ class TimestampConverter(NullConverter):
 
 
 class DecimalConverter(NullConverter):
-    """Convert between XML decimal strings and Python Decimal (or float/int) values."""
+    """Convert between xs:decimal strings and Python Decimal values (XSD 1.1 Part 2, section 3.3.3)."""
 
-    USE_DECIMAL_TYPE = True
+    # Lexical space of xs:decimal, after whitespace collapse: no exponent, no special values.
+    # Explicit [0-9], because \d also matches non-ASCII digits.
+    _LEXICAL_REPRESENTATION: Final[re.Pattern[str]] = re.compile(r'[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)')
+
+    # XSD 1.1 minimal conformance: decimal values with 16 significant digits must be supported.
+    # Values with up to 16 significant digits are written losslessly, regardless of their magnitude.
+    # Every parameter is set explicitly, so the result does not depend on the (mutable) decimal.DefaultContext.
+    _CONTEXT: Final[decimal.Context] = decimal.Context(
+        prec=16,
+        rounding=decimal.ROUND_HALF_EVEN,
+        Emin=decimal.MIN_EMIN,
+        Emax=decimal.MAX_EMAX,
+        capitals=1,
+        clamp=0,
+        flags=[],
+        traps=[decimal.InvalidOperation, decimal.Overflow],
+    )
 
     @classmethod
-    def to_py(cls, xml_value: str) -> Decimal | int | float | None:
-        """Convert an XML decimal string to a Python numeric value.
+    def to_py(cls, xml_value: str | None) -> decimal.Decimal | None:
+        """Convert an xs:decimal string to a Python Decimal.
 
         :param xml_value: the XML string value, or None.
-        :return: a Decimal (or float/int) value, or None.
+        :return: the Decimal value, or None.
+        :raises ValueError: if the value is not a valid xs:decimal.
         """
         if xml_value is None:
             return None
-        if cls.USE_DECIMAL_TYPE:
-            return Decimal(xml_value)
-        if '.' in xml_value:
-            return float(xml_value)
-        return int(xml_value)
-
-    @staticmethod
-    def _float_to_xml(py_value: float) -> str:
-        # round value to handle float inaccuracies
-        if abs(py_value) >= 100:  # noqa: PLR2004 - order-of-magnitude threshold selecting decimal precision
-            xml_value = f'{round(py_value, 1):.1f}'
-        elif abs(py_value) >= 10:  # noqa: PLR2004 - order-of-magnitude threshold selecting decimal precision
-            xml_value = f'{round(py_value, 2):.2f}'
-        else:
-            xml_value = f'{round(py_value, 3):.3f}'
-        return xml_value
+        collapsed = xml_value.strip(__XML_WHITESPACE__)
+        if cls._LEXICAL_REPRESENTATION.fullmatch(collapsed) is None:
+            msg = f'Invalid decimal value: {xml_value!r}'
+            raise ValueError(msg)
+        return decimal.Decimal(collapsed)
 
     @classmethod
-    def _decimal_to_xml(cls, py_value: Decimal) -> str:
-        xml_value = str(py_value)
-        if 'E' in xml_value or 'e' in xml_value:
-            # no exp form allowed in xml
-            return cls._float_to_xml(float(py_value))
-        return xml_value
+    def to_xml(cls, py_value: decimal.Decimal | float) -> str:
+        """Convert a Python number to an xs:decimal string.
 
-    @classmethod
-    def to_xml(cls, py_value: Decimal | float) -> str:
-        """Convert a Python numeric value to an XML decimal string.
+        Floats are converted via their shortest round-trip representation (repr), not their exact binary value.
+        The result is rounded to 16 significant digits (half even) and written in plain notation
+        without exponent and without trailing zeros.
 
         :param py_value: the Decimal, float or int value.
-        :return: the XML string representation, without exponent form.
+        :return: the XML string representation.
+        :raises ValueError: if the value is not finite (NaN or infinity).
         """
-        if isinstance(py_value, float):
-            xml_value = cls._float_to_xml(py_value)
-        elif isinstance(py_value, Decimal):
-            xml_value = cls._decimal_to_xml(py_value)
-        else:
-            xml_value = str(py_value)
-
-        if '.' in xml_value:
-            # Limit number of digits, because standard says:
-            # All ·minimally conforming· processors ·must· support decimal numbers with a minimum of
-            # 18 decimal digits (i.e., with a ·totalDigits· of 18).
-            head, tail = xml_value.split('.')
-            tail = tail[: 18 - len(head)]
-            xml_value = f'{head}.{tail}' if tail else head
-            # remove trailing zeros after decimal point
-            while '.' in xml_value and xml_value[-1] in ('0', '.'):
-                xml_value = xml_value[:-1]
-        return xml_value
+        value = decimal.Decimal(repr(py_value)) if isinstance(py_value, float) else decimal.Decimal(py_value)
+        if not value.is_finite():
+            msg = f'Invalid decimal value: {py_value!r} (xs:decimal must be finite)'
+            raise ValueError(msg)
+        # TODO(#511): clarify with the team whether a Decimal with more than 16 significant digits  # noqa: FIX002
+        #  should raise a ValueError instead of being rounded (floats would still be rounded, they are approximate).
+        rounded = value.normalize(cls._CONTEXT)  # rounds to 16 significant digits and strips trailing zeros
+        return format(rounded, 'f')
 
     @staticmethod
     def check_valid(py_value: Any) -> None:
@@ -343,7 +336,7 @@ class DecimalConverter(NullConverter):
         :param py_value: the Python value to check.
         """
         if STRICT_VALUE_CHECK and py_value is not None:
-            if not isinstance(py_value, Decimal):
+            if not isinstance(py_value, decimal.Decimal):
                 msg = f'expected a decimal, got {type(py_value)}'
                 raise ValueError(msg)
 
@@ -480,6 +473,6 @@ class DurationConverter(NullConverter):
         :param py_value: the Python value to check.
         """
         if STRICT_VALUE_CHECK and py_value is not None:
-            if not isinstance(py_value, (int, float, Decimal)):
+            if not isinstance(py_value, (int, float, decimal.Decimal)):
                 msg = f'expected a number, got {type(py_value)}'
                 raise ValueError(msg)

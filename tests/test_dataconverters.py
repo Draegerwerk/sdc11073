@@ -7,33 +7,23 @@ from decimal import Decimal
 from lxml import etree
 
 from sdc11073.namespaces import default_ns_helper
-from sdc11073.xml_types import dataconverters, dpws_types, wsd_types
+from sdc11073.xml_types import dataconverters, dpws_types, msg_qnames, msg_types, pm_types, wsd_types
 
 
 class TestDataConverters(unittest.TestCase):
     def test_decimal_converter(self):
-        before = dataconverters.DecimalConverter.USE_DECIMAL_TYPE
-        try:
-            dataconverters.DecimalConverter.USE_DECIMAL_TYPE = False
-            self.assertEqual(dataconverters.DecimalConverter.to_py('123'), 123)
-            self.assertEqual(dataconverters.DecimalConverter.to_py('123.45'), 123.45)
+        self.assertEqual(dataconverters.DecimalConverter.to_py('123'), Decimal(123))
+        self.assertEqual(dataconverters.DecimalConverter.to_py('123.450'), Decimal('123.45'))
+        self.assertIsNone(dataconverters.DecimalConverter.to_py(None))
 
-            dataconverters.DecimalConverter.USE_DECIMAL_TYPE = True
-            self.assertEqual(dataconverters.DecimalConverter.to_py('123'), Decimal(123))
-            self.assertEqual(dataconverters.DecimalConverter.to_py('123.450'), Decimal('123.45'))
-
-            # to_xml method should handle floats, ints and Decimals always identically
-            for use_decimal_type in (True, False):
-                dataconverters.DecimalConverter.USE_DECIMAL_TYPE = use_decimal_type
-                self.assertEqual(dataconverters.DecimalConverter.to_xml(42), '42')
-                self.assertEqual(dataconverters.DecimalConverter.to_xml(42.1), '42.1')
-                self.assertEqual(dataconverters.DecimalConverter.to_xml(Decimal('42.1')), '42.1')
-                self.assertEqual(dataconverters.DecimalConverter.to_xml(Decimal('42.0')), '42')
-                self.assertEqual(dataconverters.DecimalConverter.to_xml(Decimal('42.100')), '42.1')
-                self.assertEqual(dataconverters.DecimalConverter.to_xml(Decimal('0E-15')), '0')
-                self.assertEqual(dataconverters.DecimalConverter.to_xml(Decimal('1.23E-1')), '0.123')
-        finally:
-            dataconverters.DecimalConverter.USE_DECIMAL_TYPE = before  # reset flag
+        # to_xml handles floats, ints and Decimals identically
+        self.assertEqual(dataconverters.DecimalConverter.to_xml(42), '42')
+        self.assertEqual(dataconverters.DecimalConverter.to_xml(42.1), '42.1')
+        self.assertEqual(dataconverters.DecimalConverter.to_xml(Decimal('42.1')), '42.1')
+        self.assertEqual(dataconverters.DecimalConverter.to_xml(Decimal('42.0')), '42')
+        self.assertEqual(dataconverters.DecimalConverter.to_xml(Decimal('42.100')), '42.1')
+        self.assertEqual(dataconverters.DecimalConverter.to_xml(Decimal('0E-15')), '0')
+        self.assertEqual(dataconverters.DecimalConverter.to_xml(Decimal('1.23E-1')), '0.123')
 
     def test_timestamp_converter(self):
         self.assertEqual(dataconverters.TimestampConverter.to_py('10000'), 10)
@@ -303,3 +293,171 @@ class TestXmlListProperties(unittest.TestCase):
             [(q.namespace, q.localname) for q in host.Types],
             [(dpws_ns, 'Device'), ('urn:x', 'Other')],
         )
+
+
+# xs:decimal (XSD 1.1 Part 2, section 3.3.3): whiteSpace=collapse, lexical space (\+|-)?([0-9]+(\.[0-9]*)?|\.[0-9]+).
+# No exponent, no special values. Python's Decimal() accepts much more (exponents, NaN, underscores, non-ASCII digits).
+_VALID_DECIMALS: Mapping[str, Decimal] = {
+    '1': Decimal(1),
+    '-1': Decimal(-1),
+    '+1.5': Decimal('1.5'),
+    '.5': Decimal('0.5'),
+    '+.5': Decimal('0.5'),
+    '1.': Decimal(1),
+    '-0': Decimal(0),
+    '007': Decimal(7),
+    ' \t1.50\r\n': Decimal('1.50'),
+    '0.000000000000001234567': Decimal('1.234567E-15'),
+    '123456789012345678901234567890': Decimal(123456789012345678901234567890),
+}
+_INVALID_DECIMALS: Sequence[str] = (
+    '',
+    ' ',
+    '.',
+    '+',
+    '+-1',
+    '1.2.3',
+    '1,5',
+    '1 2',
+    '0x10',
+    '1E5',
+    '1e-7',
+    'NaN',
+    'nan',
+    'sNaN',
+    'Infinity',
+    'inf',
+    '-INF',
+    '1_000',
+    '\u0661',  # ARABIC-INDIC DIGIT ONE
+    '\xa01',
+)
+
+
+def _converter_accepts(xml_value: str) -> bool:
+    try:
+        dataconverters.DecimalConverter.to_py(xml_value)
+    except ValueError:
+        return False
+    return True
+
+
+class TestDecimalConverterLexicalSpace(unittest.TestCase):
+    def test_valid_values(self):
+        for xml_value, expected in _VALID_DECIMALS.items():
+            with self.subTest(xml_value=xml_value):
+                result = dataconverters.DecimalConverter.to_py(xml_value)
+                self.assertIsInstance(result, Decimal)
+                self.assertEqual(result, expected)
+
+    def test_invalid_values_raise(self):
+        for xml_value in _INVALID_DECIMALS:
+            with self.subTest(xml_value=xml_value), self.assertRaises(ValueError) as ctx:
+                dataconverters.DecimalConverter.to_py(xml_value)
+            self.assertIn(f'Invalid decimal value: {xml_value!r}', str(ctx.exception))
+
+    def test_matches_lxml(self):
+        for xml_value in [*_VALID_DECIMALS, *_INVALID_DECIMALS]:
+            with self.subTest(xml_value=xml_value):
+                self.assertEqual(_converter_accepts(xml_value), _lxml_accepts('decimal', xml_value))
+
+
+class TestDecimalConverterToXml(unittest.TestCase):
+    def _assert_to_xml(self, cases: Mapping[Decimal | float, str]):
+        for py_value, expected in cases.items():
+            with self.subTest(py_value=py_value):
+                xml_value = dataconverters.DecimalConverter.to_xml(py_value)
+                self.assertEqual(xml_value, expected)
+                self.assertTrue(_lxml_accepts('decimal', xml_value))
+
+    def test_float_uses_shortest_round_trip_representation(self):
+        # no magnitude dependent rounding
+        self._assert_to_xml(
+            {
+                123.456789: '123.456789',
+                1e-07: '0.0000001',
+                1.5e-20: '0.000000000000000000015',
+                0.1: '0.1',
+                -0.5: '-0.5',
+                42.0: '42',
+                1e22: '10000000000000000000000',
+            }
+        )
+
+    def test_decimal_with_exponent_is_written_in_plain_notation(self):
+        self._assert_to_xml(
+            {
+                Decimal('1E-7'): '0.0000001',
+                Decimal('1.234567E-15'): '0.000000000000001234567',
+                Decimal('1E+2'): '100',
+                Decimal('-1.50E+1'): '-15',
+            }
+        )
+
+    def test_up_to_16_significant_digits_round_trip_exactly(self):
+        values = (
+            Decimal('1234567890.123456'),
+            Decimal('0.1234567890123456'),
+            Decimal(1234567890123456),
+            Decimal('-9.999999999999999E-30'),
+            Decimal('9.999999999999999E+30'),
+        )
+        for value in values:
+            with self.subTest(value=value):
+                xml_value = dataconverters.DecimalConverter.to_xml(value)
+                self.assertEqual(dataconverters.DecimalConverter.to_py(xml_value), value)
+        for value in (123.456789, 0.1, 1e-07, 1.5e-20, 2.718281828459045):
+            with self.subTest(value=value):
+                xml_value = dataconverters.DecimalConverter.to_xml(value)
+                self.assertEqual(float(dataconverters.DecimalConverter.to_py(xml_value)), value)
+
+    def test_more_than_16_significant_digits_are_rounded_half_even(self):
+        self._assert_to_xml(
+            {
+                Decimal('1.2345678901234565'): '1.234567890123456',  # tie, 6 is even: round down
+                Decimal('1.2345678901234575'): '1.234567890123458',  # tie, 7 is odd: round up
+                Decimal(12345678901234567): '12345678901234570',
+                0.1 + 0.2: '0.3',  # repr is 0.30000000000000004 (17 digits)
+            }
+        )
+
+    def test_non_finite_values_raise(self):
+        for value in (float('nan'), float('inf'), float('-inf'), Decimal('NaN'), Decimal('sNaN'), Decimal('-Infinity')):
+            with self.subTest(value=value), self.assertRaises(ValueError) as ctx:
+                dataconverters.DecimalConverter.to_xml(value)
+            self.assertIn('Invalid decimal value', str(ctx.exception))
+
+
+class TestXmlDecimalProperties(unittest.TestCase):
+    def test_invalid_attribute_value_names_attribute(self):
+        node = etree.Element('Value')
+        node.set('Value', 'NaN')
+        with self.assertRaises(ValueError) as ctx:
+            pm_types.NumericMetricValue.from_node(node)
+        self.assertIn("Invalid decimal value: 'NaN'", str(ctx.exception))
+        self.assertIn("attribute 'Value'", str(ctx.exception))
+
+    def test_list_attribute(self):
+        node = etree.Element('Value')
+        node.set('Samples', '1\t-2.5\n.5')
+        self.assertEqual(
+            pm_types.SampleArrayValue.from_node(node).Samples,
+            [Decimal(1), Decimal('-2.5'), Decimal('0.5')],
+        )
+
+    def test_invalid_list_attribute_item_names_attribute(self):
+        node = etree.Element('Value')
+        node.set('Samples', '1 2 1E5')
+        with self.assertRaises(ValueError) as ctx:
+            pm_types.SampleArrayValue.from_node(node)
+        self.assertIn("Invalid decimal value: '1E5'", str(ctx.exception))
+        self.assertIn("attribute 'Samples'", str(ctx.exception))
+
+    def test_invalid_element_text_names_element(self):
+        node = etree.Element(msg_types.SetValue.NODETYPE)
+        etree.SubElement(node, msg_qnames.OperationHandleRef).text = 'op'
+        etree.SubElement(node, msg_qnames.RequestedNumericValue).text = 'Infinity'
+        with self.assertRaises(ValueError) as ctx:
+            msg_types.SetValue.from_node(node)
+        self.assertIn("Invalid decimal value: 'Infinity'", str(ctx.exception))
+        self.assertIn('RequestedNumericValue', str(ctx.exception))

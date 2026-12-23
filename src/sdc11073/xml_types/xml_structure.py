@@ -605,7 +605,11 @@ class _AttributeListBase(_AttributeBase):
     ) -> list[Any]:
         xml_value = None if node is None else node.attrib.get(self._attribute_name)
         if xml_value is not None:
-            return [self._converter.elem_to_py(val) for val in split_xml_list(xml_value)]
+            try:
+                return [self._converter.elem_to_py(val) for val in split_xml_list(xml_value)]
+            except ValueError as ex:
+                msg = f'{ex} (attribute {str(self._attribute_name)!r})'
+                raise ValueError(msg) from ex
         return []
 
     def update_xml_value(self, instance: Any, node: xml_utils.LxmlElement):
@@ -693,7 +697,11 @@ class NodeTextProperty(_ElementBase):
             sub_node = self._get_element_by_child_name(node, self._sub_element_name, create_missing_nodes=False)
         except ElementNotFoundError:
             return None  # element was not found, return None
-        return self._converter.to_py(sub_node.text)
+        try:
+            return self._converter.to_py(sub_node.text)
+        except ValueError as ex:
+            msg = f'{ex} (element {str(sub_node.tag)!r})'
+            raise ValueError(msg) from ex
 
     def update_xml_value(self, instance: Any, node: xml_utils.LxmlElement):
         """Write value to node."""
