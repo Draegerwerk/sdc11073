@@ -31,6 +31,7 @@ from sdc11073.xml_types.dataconverters import (
     NullConverter,
     StringConverter,
     TimestampConverter,
+    split_xml_list,
 )
 
 if TYPE_CHECKING:
@@ -604,8 +605,7 @@ class _AttributeListBase(_AttributeBase):
     ) -> list[Any]:
         xml_value = None if node is None else node.attrib.get(self._attribute_name)
         if xml_value is not None:
-            split_result = xml_value.split(' ')
-            return [self._converter.elem_to_py(val) for val in split_result if val]
+            return [self._converter.elem_to_py(val) for val in split_xml_list(xml_value)]
         return []
 
     def update_xml_value(self, instance: Any, node: xml_utils.LxmlElement):
@@ -1466,7 +1466,7 @@ class NodeTextListProperty(_ElementListProperty):
         try:
             sub_node = self._get_element_by_child_name(node, self._sub_element_name, create_missing_nodes=False)
             if sub_node.text is not None:
-                return sub_node.text.split()
+                return list(split_xml_list(sub_node.text))  # property values are mutable lists
         except ElementNotFoundError:
             return self._default_py_value
         else:
@@ -1515,7 +1515,7 @@ class NodeTextQNameListProperty(_ElementListProperty):
         if sub_node is None:
             return None
         if sub_node.text is not None:
-            return [text_to_qname(q_name_string, sub_node.nsmap) for q_name_string in sub_node.text.split()]
+            return [text_to_qname(q_name_string, sub_node.nsmap) for q_name_string in split_xml_list(sub_node.text)]
         return None
 
     def update_xml_value(self, instance: Any, node: xml_utils.LxmlElement):

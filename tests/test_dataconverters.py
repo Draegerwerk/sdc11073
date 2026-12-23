@@ -1,11 +1,13 @@
 """Unit tests for dataconverters module."""
 
 import unittest
+from collections.abc import Mapping, Sequence
 from decimal import Decimal
 
 from lxml import etree
 
-from sdc11073.xml_types import dataconverters
+from sdc11073.namespaces import default_ns_helper
+from sdc11073.xml_types import dataconverters, dpws_types, wsd_types
 
 
 class TestDataConverters(unittest.TestCase):
@@ -187,7 +189,7 @@ def _lxml_accepts(xsd_type: str, xml_value: str) -> bool:
 
 # XSD 1.1 Part 2 (and identically XSD 1.0 Part 2): xs:boolean has whiteSpace=collapse,
 # lexical space {true, false, 1, 0}. Only #x20, #x9, #xD and #xA are whitespace.
-_VALID_BOOLEANS = {
+_VALID_BOOLEANS: Mapping[str, bool] = {
     'true': True,
     'false': False,
     '1': True,
@@ -197,7 +199,20 @@ _VALID_BOOLEANS = {
     '\ttrue\t': True,
     '\r\n1\r\n': True,
 }
-_INVALID_BOOLEANS = ['', ' ', 'yes', 'no', 'TRUE', 'True', 'tru e', '01', '2', '\xa0true', 'true\u2003', '\x0btrue']
+_INVALID_BOOLEANS: Sequence[str] = (
+    '',
+    ' ',
+    'yes',
+    'no',
+    'TRUE',
+    'True',
+    'tru e',
+    '01',
+    '2',
+    '\xa0true',
+    'true\u2003',
+    '\x0btrue',
+)
 
 
 class TestBooleanConverterLexicalSpace(unittest.TestCase):
@@ -222,3 +237,69 @@ class TestBooleanConverterLexicalSpace(unittest.TestCase):
                 except ValueError:
                     converter_accepts = False
                 self.assertEqual(converter_accepts, _lxml_accepts('boolean', xml_value))
+
+
+def _lxml_list_has_length(xml_value: str, length: int) -> bool:
+    """Return True if lxml splits xml_value (an xs:list of xs:string) into exactly length items."""
+    schema = etree.XMLSchema(
+        etree.fromstring(
+            '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">'
+            '<xs:simpleType name="l"><xs:restriction><xs:simpleType><xs:list itemType="xs:string"/></xs:simpleType>'
+            f'<xs:length value="{length}"/></xs:restriction></xs:simpleType>'
+            '<xs:element name="e"><xs:complexType><xs:attribute name="a" type="l"/></xs:complexType></xs:element>'
+            '</xs:schema>'
+        )
+    )
+    element = etree.Element('e')
+    element.set('a', xml_value)
+    return schema.validate(element)
+
+
+# xs:list has whiteSpace=collapse: items are separated by runs of #x20, #x9, #xD, #xA (XSD 1.1 Part 2, section 2.4.1.2).
+_XML_LISTS: Mapping[str, Sequence[str]] = {
+    'a b': ['a', 'b'],
+    'a  b': ['a', 'b'],
+    ' a b ': ['a', 'b'],
+    'a\tb\nc\rd': ['a', 'b', 'c', 'd'],
+    ' \n \t0xD3C00109\t \r0xD3C00108 \t ': ['0xD3C00109', '0xD3C00108'],
+    '': [],
+    ' \t\r\n ': [],
+    'a\xa0b': ['a\xa0b'],  # U+00A0 is no XML whitespace
+    'a\u2003b c': ['a\u2003b', 'c'],
+}
+
+
+class TestSplitXmlList(unittest.TestCase):
+    def test_split(self):
+        for xml_value, expected in _XML_LISTS.items():
+            with self.subTest(xml_value=xml_value):
+                self.assertEqual(dataconverters.split_xml_list(xml_value), expected)
+
+    def test_vertical_tab_is_no_separator(self):
+        # U+000B is whitespace for Python, but neither XML whitespace nor a legal XML character
+        self.assertEqual(dataconverters.split_xml_list('a\x0bb'), ['a\x0bb'])
+
+    def test_matches_lxml(self):
+        for xml_value, expected in _XML_LISTS.items():
+            with self.subTest(xml_value=xml_value):
+                self.assertTrue(_lxml_list_has_length(xml_value, len(expected)))
+
+
+class TestXmlListProperties(unittest.TestCase):
+    def test_element_text_list_splits_on_xml_whitespace_only(self):
+        hello_node = etree.Element(default_ns_helper.WSD.tag('Hello'))
+        x_addrs = etree.SubElement(hello_node, default_ns_helper.WSD.tag('XAddrs'))
+        x_addrs.text = '\n\thttps://a:1/x\r\nhttps://b:2/y\xa0z '
+        hello = wsd_types.HelloType.from_node(hello_node)
+        self.assertEqual(hello.XAddrs, ['https://a:1/x', 'https://b:2/y\xa0z'])
+
+    def test_element_text_qname_list_splits_on_xml_whitespace_only(self):
+        dpws_ns = default_ns_helper.DPWS.namespace
+        host_node = etree.Element('Host', nsmap={'dpws': dpws_ns, 'x': 'urn:x'})
+        types = etree.SubElement(host_node, default_ns_helper.DPWS.tag('Types'))
+        types.text = '\tdpws:Device\r\n  x:Other\n'
+        host = dpws_types.HostServiceType.from_node(host_node)
+        self.assertEqual(
+            [(q.namespace, q.localname) for q in host.Types],
+            [(dpws_ns, 'Device'), ('urn:x', 'Other')],
+        )

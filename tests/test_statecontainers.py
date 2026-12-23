@@ -336,6 +336,14 @@ class TestStateContainers(unittest.TestCase):
         state2.update_from_other_container(state)
         verify_equal(state, state2)
 
+    def test_AlertSystemStateContainer_list_attribute_whitespace(self):  # noqa: N802
+        # xs:list items are separated by any run of XML whitespace (space, tab, CR, LF)
+        state = sc.AlertSystemStateContainer(descriptor_container=self.descr)
+        node = state.mk_state_node(_my_tag, self.ns_mapper)
+        node.set('PresentPhysiologicalAlarmConditions', ' \n \t0xD3C00109\t \r0xD3C00108 \t ')
+        decoded = sc.AlertSystemStateContainer.from_node(node, self.descr)
+        self.assertEqual(decoded.PresentPhysiologicalAlarmConditions, ['0xD3C00109', '0xD3C00108'])
+
     def test_AlertConditionStateContainer(self):  # noqa: N802
         def verify_equal(origin: sc.AlertConditionStateContainer, copied: sc.AlertConditionStateContainer):
             self.assertEqual(copied.ActualPriority, origin.ActualPriority)

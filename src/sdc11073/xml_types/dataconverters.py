@@ -2,17 +2,32 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import re
 from decimal import Decimal
-from typing import Any, ClassVar, Protocol, Final
+from typing import TYPE_CHECKING, Any, ClassVar, Final, Protocol
 
 from sdc11073.xml_types import isoduration
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
 
 STRICT_VALUE_CHECK = True
 
 # Whitespace as defined by XML and used by the XSD whiteSpace facet (XSD 1.1 Part 2, section 4.3.6).
 # Python's str.strip()/str.split() also treat other characters (e.g. U+00A0, U+000B) as whitespace, XSD does not.
 __XML_WHITESPACE__: Final[str] = ' \t\r\n'
+__XML_WHITESPACE_RUN__: Final[re.Pattern[str]] = re.compile(f'[{__XML_WHITESPACE__}]+')
+
+
+def split_xml_list(xml_value: str) -> Sequence[str]:
+    """Split the lexical representation of an xs:list into its items.
+
+    Items are separated by runs of XML whitespace (XSD 1.1 Part 2, section 2.4.1.2: whiteSpace is collapse).
+
+    :param xml_value: the XML string value.
+    :return: the list items, empty if the value contains only whitespace.
+    """
+    return [item for item in __XML_WHITESPACE_RUN__.split(xml_value) if item]
 
 
 class DataConverterProtocol(Protocol):
