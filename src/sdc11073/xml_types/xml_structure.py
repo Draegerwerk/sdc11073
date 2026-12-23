@@ -229,7 +229,13 @@ class _AttributeBase(_XmlStructureBaseProperty):
         node: xml_utils.LxmlElement | None,
     ) -> Any:
         xml_value = None if node is None else node.attrib.get(self._attribute_name)
-        return None if xml_value is None else self._converter.to_py(xml_value)
+        if xml_value is None:
+            return None
+        try:
+            return self._converter.to_py(xml_value)
+        except ValueError as ex:
+            msg = f'{ex} (attribute {str(self._attribute_name)!r})'
+            raise ValueError(msg) from ex
 
     def update_xml_value(self, instance: Any, node: xml_utils.LxmlElement):
         """Write value to node."""

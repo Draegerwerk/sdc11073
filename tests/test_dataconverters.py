@@ -3,6 +3,8 @@
 import unittest
 from decimal import Decimal
 
+from lxml import etree
+
 from sdc11073.xml_types import dataconverters
 
 
@@ -151,12 +153,72 @@ class TestDataConverters(unittest.TestCase):
 
     def test_boolean_converter(self):
         self.assertEqual(dataconverters.BooleanConverter.to_py('true'), True)
-        self.assertEqual(dataconverters.BooleanConverter.to_py('foo'), False)
         self.assertEqual(dataconverters.BooleanConverter.to_py('false'), False)
-        self.assertEqual(dataconverters.BooleanConverter.to_py(''), False)
-        self.assertEqual(dataconverters.BooleanConverter.to_py(None), False)
         self.assertEqual(dataconverters.BooleanConverter.to_xml(False), 'false')
         self.assertEqual(dataconverters.BooleanConverter.to_xml(None), 'false')
         self.assertEqual(dataconverters.BooleanConverter.to_xml(0), 'false')
         self.assertEqual(dataconverters.BooleanConverter.to_xml(True), 'true')
         self.assertEqual(dataconverters.BooleanConverter.to_xml(42), 'true')
+
+
+def _lxml_accepts(xsd_type: str, xml_value: str) -> bool:
+    """Return True if lxml accepts xml_value as lexical representation of the built-in xsd_type.
+
+    The reference is XSD 1.1 Part 2 (as required by BICEPS Corrigendum 1). lxml (libxml2) only implements
+    XSD 1.0, but for the datatypes checked here (boolean, decimal, list whitespace) the lexical spaces of
+    XSD 1.0 and 1.1 are identical, so lxml serves as an executable oracle for both.
+    The value is set via the lxml API (not parsed), so it is validated exactly as given.
+    """
+    schema = etree.XMLSchema(
+        etree.fromstring(
+            '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">'
+            '<xs:element name="e"><xs:complexType>'
+            f'<xs:attribute name="a" type="xs:{xsd_type}"/>'
+            '</xs:complexType></xs:element></xs:schema>'
+        )
+    )
+    element = etree.Element('e')
+    try:
+        element.set('a', xml_value)
+    except ValueError:  # not even a legal XML character sequence
+        return False
+    return schema.validate(element)
+
+
+# XSD 1.1 Part 2 (and identically XSD 1.0 Part 2): xs:boolean has whiteSpace=collapse,
+# lexical space {true, false, 1, 0}. Only #x20, #x9, #xD and #xA are whitespace.
+_VALID_BOOLEANS = {
+    'true': True,
+    'false': False,
+    '1': True,
+    '0': False,
+    ' \n0 ': False,
+    ' true \r': True,
+    '\ttrue\t': True,
+    '\r\n1\r\n': True,
+}
+_INVALID_BOOLEANS = ['', ' ', 'yes', 'no', 'TRUE', 'True', 'tru e', '01', '2', '\xa0true', 'true\u2003', '\x0btrue']
+
+
+class TestBooleanConverterLexicalSpace(unittest.TestCase):
+    def test_valid_values(self):
+        for xml_value, expected in _VALID_BOOLEANS.items():
+            with self.subTest(xml_value=xml_value):
+                self.assertIs(dataconverters.BooleanConverter.to_py(xml_value), expected)
+
+    def test_invalid_values_raise(self):
+        for xml_value in [*_INVALID_BOOLEANS, None]:
+            with self.subTest(xml_value=xml_value), self.assertRaises(ValueError) as ctx:
+                dataconverters.BooleanConverter.to_py(xml_value)
+            self.assertIn(f'Invalid boolean value: {xml_value!r}', str(ctx.exception))
+
+    def test_matches_lxml(self):
+        # strict means: accept exactly what schema validation accepts
+        for xml_value in [*_VALID_BOOLEANS, *_INVALID_BOOLEANS]:
+            with self.subTest(xml_value=xml_value):
+                try:
+                    dataconverters.BooleanConverter.to_py(xml_value)
+                    converter_accepts = True
+                except ValueError:
+                    converter_accepts = False
+                self.assertEqual(converter_accepts, _lxml_accepts('boolean', xml_value))

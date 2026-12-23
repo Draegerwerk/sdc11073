@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from decimal import Decimal
-from typing import Any, Protocol
+from typing import Any, ClassVar, Protocol, Final
 
 from sdc11073.xml_types import isoduration
 
 STRICT_VALUE_CHECK = True
+
+# Whitespace as defined by XML and used by the XSD whiteSpace facet (XSD 1.1 Part 2, section 4.3.6).
+# Python's str.strip()/str.split() also treat other characters (e.g. U+00A0, U+000B) as whitespace, XSD does not.
+__XML_WHITESPACE__: Final[str] = ' \t\r\n'
 
 
 class DataConverterProtocol(Protocol):
@@ -389,14 +394,23 @@ class UnsignedLongConverter(IntegerConverter):
 class BooleanConverter(NullConverter):
     """Convert between XML boolean strings and Python bool values."""
 
-    @staticmethod
-    def to_py(xml_value: str) -> bool:
+    _LEXICAL_MAPPING: ClassVar[Mapping[str, bool]] = {'true': True, '1': True, 'false': False, '0': False}
+
+    @classmethod
+    def to_py(cls, xml_value: str) -> bool:
         """Convert an XML boolean string to a Python bool.
 
+        Accepts the lexical space of xs:boolean (XSD 1.1 Part 2, section 3.3.2) after collapsing whitespace.
+
         :param xml_value: the XML string value.
-        :return: True if the value is ``'true'`` or ``'1'``, otherwise False.
+        :return: True for ``'true'`` or ``'1'``, False for ``'false'`` or ``'0'``.
+        :raises ValueError: if the value is not a valid xs:boolean.
         """
-        return xml_value in ('true', '1')
+        try:
+            return cls._LEXICAL_MAPPING[xml_value.strip(__XML_WHITESPACE__)]
+        except (KeyError, AttributeError):
+            msg = f'Invalid boolean value: {xml_value!r}'
+            raise ValueError(msg) from None
 
     @staticmethod
     def to_xml(py_value: bool) -> str:
