@@ -31,6 +31,7 @@ from sdc11073.xml_types.dataconverters import (
     NullConverter,
     StringConverter,
     TimestampConverter,
+    split_xml_list,
 )
 
 if TYPE_CHECKING:
@@ -229,7 +230,13 @@ class _AttributeBase(_XmlStructureBaseProperty):
         node: xml_utils.LxmlElement | None,
     ) -> Any:
         xml_value = None if node is None else node.attrib.get(self._attribute_name)
-        return None if xml_value is None else self._converter.to_py(xml_value)
+        if xml_value is None:
+            return None
+        try:
+            return self._converter.to_py(xml_value)
+        except ValueError as ex:
+            msg = f'{ex} (attribute {str(self._attribute_name)!r})'
+            raise ValueError(msg) from ex
 
     def update_xml_value(self, instance: Any, node: xml_utils.LxmlElement):
         """Write value to node."""
@@ -598,8 +605,11 @@ class _AttributeListBase(_AttributeBase):
     ) -> list[Any]:
         xml_value = None if node is None else node.attrib.get(self._attribute_name)
         if xml_value is not None:
-            split_result = xml_value.split(' ')
-            return [self._converter.elem_to_py(val) for val in split_result if val]
+            try:
+                return [self._converter.elem_to_py(val) for val in split_xml_list(xml_value)]
+            except ValueError as ex:
+                msg = f'{ex} (attribute {str(self._attribute_name)!r})'
+                raise ValueError(msg) from ex
         return []
 
     def update_xml_value(self, instance: Any, node: xml_utils.LxmlElement):
@@ -687,7 +697,11 @@ class NodeTextProperty(_ElementBase):
             sub_node = self._get_element_by_child_name(node, self._sub_element_name, create_missing_nodes=False)
         except ElementNotFoundError:
             return None  # element was not found, return None
-        return self._converter.to_py(sub_node.text)
+        try:
+            return self._converter.to_py(sub_node.text)
+        except ValueError as ex:
+            msg = f'{ex} (element {str(sub_node.tag)!r})'
+            raise ValueError(msg) from ex
 
     def update_xml_value(self, instance: Any, node: xml_utils.LxmlElement):
         """Write value to node."""
@@ -1460,7 +1474,7 @@ class NodeTextListProperty(_ElementListProperty):
         try:
             sub_node = self._get_element_by_child_name(node, self._sub_element_name, create_missing_nodes=False)
             if sub_node.text is not None:
-                return sub_node.text.split()
+                return list(split_xml_list(sub_node.text))  # property values are mutable lists
         except ElementNotFoundError:
             return self._default_py_value
         else:
@@ -1509,7 +1523,7 @@ class NodeTextQNameListProperty(_ElementListProperty):
         if sub_node is None:
             return None
         if sub_node.text is not None:
-            return [text_to_qname(q_name_string, sub_node.nsmap) for q_name_string in sub_node.text.split()]
+            return [text_to_qname(q_name_string, sub_node.nsmap) for q_name_string in split_xml_list(sub_node.text)]
         return None
 
     def update_xml_value(self, instance: Any, node: xml_utils.LxmlElement):
